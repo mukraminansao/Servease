@@ -9,7 +9,7 @@ $latestNotifs = $u ? DB::all('SELECT * FROM notifications WHERE user_id = ? ORDE
 $notifIcon = ['booking' => 'calendar', 'message' => 'message', 'quote' => 'file-text', 'review' => 'star',
               'payment' => 'wallet', 'verification' => 'shield-check', 'welcome' => 'bell', 'job' => 'briefcase'];
 $city = current_city();
-$q = trim((string) ($_GET['q'] ?? ''));
+$q = trim(query_param('q'));
 $links = [];
 if (is_role('provider')) {
     // A pro's workspace: everything else lives in the account menu

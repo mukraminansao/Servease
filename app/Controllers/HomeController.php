@@ -1,6 +1,9 @@
 <?php
 declare(strict_types=1);
 
+/**
+ * Home screen (banner, next booking, reminders, categories, nearby services) and How it works.
+ */
 final class HomeController
 {
     public function index(): void

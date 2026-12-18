@@ -1,6 +1,9 @@
 <?php
 declare(strict_types=1);
 
+/**
+ * A pro's dashboard: requests, earnings, profile checklist and latest reviews.
+ */
 final class DashboardController
 {
     public function index(): void

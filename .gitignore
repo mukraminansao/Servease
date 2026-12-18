@@ -17,8 +17,9 @@ storage/private/verification/*
 # Upload package for hosting (made from the project, not part of it)
 deploy/
 
-# Archived old versions and the unused prototype
+# Archived old versions, local backups and the unused prototype
 _old/
+_backups/
 fixoria-prototype/
 
 # Editor / OS / tooling

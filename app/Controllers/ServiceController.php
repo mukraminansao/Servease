@@ -90,7 +90,8 @@ final class ServiceController
         $total = (int) DB::value("SELECT COUNT(*) $from", $params);
 
         $viewer = (int) (user()['id'] ?? 0);
-        $saved = $viewer ? '(SELECT 1 FROM saved_providers sv WHERE sv.user_id = ' . $viewer . ' AND sv.provider_id = u.id) AS is_saved' : '0 AS is_saved';
+        $saved = $viewer ? '(SELECT 1 FROM saved_providers sv WHERE sv.user_id = ? AND sv.provider_id = u.id) AS is_saved' : '0 AS is_saved';
+        $savedParams = $viewer ? [$viewer] : [];
         $rows = DB::all(
             "SELECT s.id, s.title, s.description, s.price, s.price_unit,
                     u.id AS provider_id, u.first_name, u.last_name, u.avatar,
@@ -99,7 +100,7 @@ final class ServiceController
                     (SELECT pi.image FROM portfolio_items pi WHERE pi.provider_id = u.id ORDER BY pi.id DESC LIMIT 1) AS cover,
                     $saved
              $from ORDER BY $order LIMIT ? OFFSET ?",
-            array_merge($params, $orderParams, [$limit, $offset])
+            array_merge($savedParams, $params, $orderParams, [$limit, $offset])
         );
         // Numbers for the page header: how many pros, the lowest price and the average rating of these results
         $sum = DB::one("SELECT COUNT(DISTINCT s.provider_id) AS pros, MIN(s.price) AS from_price,
@@ -110,17 +111,17 @@ final class ServiceController
     public function index(): void
     {
         $f = [
-            'q'          => trim((string) ($_GET['q'] ?? '')),
-            'category'   => (string) ($_GET['category'] ?? ''),
-            'city'       => in_array($_GET['city'] ?? '', cities(), true) ? (string) $_GET['city'] : '',
-            'price_type' => array_key_exists($_GET['price_type'] ?? '', self::PRICE_TYPES) ? (string) $_GET['price_type'] : '',
-            'max_price'  => ctype_digit((string) ($_GET['max_price'] ?? '')) ? (string) $_GET['max_price'] : '',
-            'rating'     => array_key_exists($_GET['rating'] ?? '', self::RATINGS) ? (string) $_GET['rating'] : '',
-            'price'      => array_key_exists($_GET['price'] ?? '', self::PRICE_RANGES) ? (string) $_GET['price'] : '',
-            'when'       => array_key_exists($_GET['when'] ?? '', self::WHEN) ? (string) $_GET['when'] : '',
-            'verified'   => ($_GET['verified'] ?? '') === '1' ? '1' : '',
-            'available'  => ($_GET['available'] ?? '') === '1' ? '1' : '',
-            'sort'       => array_key_exists($_GET['sort'] ?? '', self::SORTS) ? (string) $_GET['sort'] : 'recommended',
+            'q'          => trim(query_param('q')),
+            'category'   => query_param('category'),
+            'city'       => in_array(query_param('city'), cities(), true) ? query_param('city') : '',
+            'price_type' => query_choice('price_type', self::PRICE_TYPES),
+            'max_price'  => ctype_digit(query_param('max_price')) ? query_param('max_price') : '',
+            'rating'     => query_choice('rating', self::RATINGS),
+            'price'      => query_choice('price', self::PRICE_RANGES),
+            'when'       => query_choice('when', self::WHEN),
+            'verified'   => query_param('verified') === '1' ? '1' : '',
+            'available'  => query_param('available') === '1' ? '1' : '',
+            'sort'       => query_choice('sort', self::SORTS, 'recommended'),
         ];
         [$offset, $perPage, $page] = page_params(12);
         $result = self::query($f + ['near' => current_city()], $perPage, $offset);

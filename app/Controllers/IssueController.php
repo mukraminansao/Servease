@@ -44,9 +44,7 @@ final class IssueController
             DB::insert('booking_issues', ['booking_id' => (int) $b['id'], 'reporter_id' => (int) $u['id'], 'reason' => $d['reason'], 'details' => $d['details']]);
             DB::insert('booking_events', ['booking_id' => (int) $b['id'], 'actor_id' => (int) $u['id'], 'event' => 'issue_reported', 'note' => self::REASONS[$d['reason']]]);
         });
-        foreach (DB::all("SELECT id FROM users WHERE role = 'admin' AND status = 'active'") as $a) {
-            notify((int) $a['id'], 'booking', 'Problem reported', $u['first_name'] . ' reported a problem with “' . $b['title'] . '”.', '/admin/issues');
-        }
+        notify_admins('booking', 'Problem reported', $u['first_name'] . ' reported a problem with “' . $b['title'] . '”.', '/admin/issues');
         flash('success', 'Thanks for telling us. Our team will look into it and reply here, usually within a day.');
         redirect('/bookings/' . $b['id']);
     }

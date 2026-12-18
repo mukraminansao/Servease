@@ -1,6 +1,10 @@
 <?php
 declare(strict_types=1);
 
+/**
+ * Admin panel: key numbers, users, pro verification, categories, bookings, jobs, payments, reviews and reports.
+ * Every action requires an admin (checked in the constructor).
+ */
 final class AdminController
 {
     private array $admin;
@@ -67,7 +71,7 @@ final class AdminController
 
     public function users(): void
     {
-        $q = trim((string) ($_GET['q'] ?? ''));
+        $q = trim(query_param('q'));
         $role = in_array($_GET['role'] ?? '', ['client', 'provider', 'admin'], true) ? $_GET['role'] : '';
         $where = ['1=1'];
         $params = [];
@@ -113,7 +117,7 @@ final class AdminController
     public function verifications(): void
     {
         $tabs = ['pending' => 'Pending', 'verified' => 'Verified', 'rejected' => 'Rejected', 'unverified' => 'Not submitted'];
-        $tab = array_key_exists($_GET['tab'] ?? '', $tabs) ? $_GET['tab'] : 'pending';
+        $tab = query_choice('tab', $tabs, 'pending');
         $counts = [];
         foreach ($tabs as $k => $_) $counts[$k] = (int) DB::value('SELECT COUNT(*) FROM provider_profiles WHERE verification_status = ?', [$k]);
         $rows = DB::all(
@@ -219,7 +223,7 @@ final class AdminController
 
     public function bookings(): void
     {
-        $status = array_key_exists($_GET['status'] ?? '', ['requested' => 1, 'accepted' => 1, 'in_progress' => 1, 'completed' => 1, 'cancelled' => 1, 'declined' => 1]) ? $_GET['status'] : '';
+        $status = query_choice('status', array_flip(['requested', 'accepted', 'in_progress', 'completed', 'cancelled', 'declined']));
         [$offset, $perPage, $page] = page_params(20);
         $where = $status ? 'WHERE b.status = ?' : '';
         $params = $status ? [$status] : [];

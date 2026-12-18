@@ -44,6 +44,10 @@ final class Validator
                 else $this->clean[$field] = null;
                 continue;
             }
+            if (!is_scalar($value)) {
+                $this->errors[$field] = self::sentence("Enter a valid $label.");
+                continue;
+            }
 
             foreach ($rules as $rule) {
                 [$name, $arg] = array_pad(explode(':', $rule, 2), 2, null);

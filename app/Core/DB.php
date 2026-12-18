@@ -84,7 +84,7 @@ final class DB
             $pdo->commit();
             return $result;
         } catch (Throwable $e) {
-            $pdo->rollBack();
+            if ($pdo->inTransaction()) $pdo->rollBack();
             throw $e;
         }
     }

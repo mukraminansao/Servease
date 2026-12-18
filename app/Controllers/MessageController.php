@@ -1,6 +1,9 @@
 <?php
 declare(strict_types=1);
 
+/**
+ * One-to-one chat between customers and pros, with a polling endpoint for new messages.
+ */
 final class MessageController
 {
     private function conversations(int $uid): array
@@ -89,7 +92,8 @@ final class MessageController
         if (!$id) $id = DB::insert('conversations', ['user_one_id' => $one, 'user_two_id' => $two]);
 
         $body = trim((string) ($_POST['body'] ?? ''));
-        if ($body !== '') $this->storeMessage((int) $id, $u, $body);
+        if (mb_strlen($body) > 2000) flash('error', 'Messages must be between 1 and 2000 characters.');
+        elseif ($body !== '') $this->storeMessage((int) $id, $u, $body);
         redirect('/messages/' . $id);
     }
 

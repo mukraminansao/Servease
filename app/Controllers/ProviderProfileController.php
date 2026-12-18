@@ -1,6 +1,9 @@
 <?php
 declare(strict_types=1);
 
+/**
+ * A pro's own profile tools: details, services, portfolio, working hours, days off and ID verification.
+ */
 final class ProviderProfileController
 {
     private function profile(array $u): array
@@ -100,6 +103,7 @@ final class ProviderProfileController
     public function removeDayOff(string $day): void
     {
         $u = require_role('provider');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $day) || strtotime($day) === false) redirect('/provider/profile#days-off');
         DB::query('DELETE FROM provider_days_off WHERE provider_id = ? AND day = ?', [(int) $u['id'], $day]);
         flash('success', fmt_date($day, 'l, M j') . ' is open for bookings again.');
         redirect('/provider/profile#days-off');
@@ -191,9 +195,7 @@ final class ProviderProfileController
         DB::update('provider_profiles', [
             'verification_doc' => $res['path'], 'verification_status' => 'pending', 'verification_note' => null,
         ], 'user_id = :id', ['id' => (int) $u['id']]);
-        foreach (DB::all("SELECT id FROM users WHERE role = 'admin' AND status = 'active'") as $a) {
-            notify((int) $a['id'], 'verification', 'Verification request', full_name($u) . ' submitted an ID for review.', '/admin/verifications');
-        }
+        notify_admins('verification', 'Verification request', full_name($u) . ' submitted an ID for review.', '/admin/verifications');
         flash('success', 'Thanks! Your document is being reviewed. This usually takes 1–2 business days.');
         redirect('/provider/profile#verification');
     }

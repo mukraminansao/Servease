@@ -1,6 +1,9 @@
 <?php
 declare(strict_types=1);
 
+/**
+ * The notifications list: open one (marks it read) or mark all as read.
+ */
 final class NotificationController
 {
     public function index(): void

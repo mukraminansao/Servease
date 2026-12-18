@@ -1,6 +1,9 @@
 <?php
 declare(strict_types=1);
 
+/**
+ * Customers post jobs; pros browse the job board and open a job to quote.
+ */
 final class JobController
 {
     private const SELECT = "SELECT j.*, c.name AS category_name, c.icon AS category_icon, c.slug AS category_slug,
@@ -12,9 +15,9 @@ final class JobController
     public function index(): void
     {
         $f = [
-            'q' => trim((string) ($_GET['q'] ?? '')),
-            'category' => (string) ($_GET['category'] ?? ''),
-            'city' => (string) ($_GET['city'] ?? ''),
+            'q' => trim(query_param('q')),
+            'category' => query_param('category'),
+            'city' => query_param('city'),
             'sort' => in_array($_GET['sort'] ?? '', ['newest', 'budget', 'urgent'], true) ? $_GET['sort'] : 'newest',
         ];
         $where = ["j.status = 'open'"];
@@ -82,7 +85,7 @@ final class JobController
             redirect('/register');
         }
         if ($u['role'] !== 'client') abort(403, 'Only client accounts can post jobs.');
-        $category = (string) ($_GET['category'] ?? '');
+        $category = query_param('category');
         view('jobs/create', ['title' => 'Post a job', 'category' => $category]);
     }
 

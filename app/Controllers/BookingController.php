@@ -1,6 +1,10 @@
 <?php
 declare(strict_types=1);
 
+/**
+ * Booking a pro directly, the bookings list and job ticket, and moving a booking through its statuses
+ * (requested → confirmed → in progress → completed, or declined / cancelled).
+ */
 final class BookingController
 {
     /** Which role may move a booking from one status to another. */
@@ -62,7 +66,7 @@ final class BookingController
             redirect('/login');
         }
         if ($u['role'] !== 'client') abort(403, 'Only client accounts can book pros.');
-        $p = $this->provider((int) $providerId);
+        $p = self::findProvider((int) $providerId);
         $services = DB::all('SELECT * FROM provider_services WHERE provider_id = ? ORDER BY price', [(int) $providerId]);
         $dates = Availability::openDates($p);
         view('bookings/create', [
@@ -71,11 +75,6 @@ final class BookingController
             'busy' => $dates ? Availability::busy((int) $providerId, $dates[0], end($dates)) : [],
             'serviceId' => (int) ($_GET['service'] ?? 0),
         ]);
-    }
-
-    private function provider(int $id): array
-    {
-        return self::findProvider($id);
     }
 
     /** An active pro with their profile and category, or a 404. */
@@ -91,10 +90,30 @@ final class BookingController
         return $p;
     }
 
+    /**
+     * Adds a date or time error when the pro can't take a $duration-hour job at that slot:
+     * not a working day, running past the end of their day, or overlapping another booking.
+     * Fields that already have an error are left alone.
+     */
+    public static function slotErrors(array $p, string $date, string $time, int $duration, array $errors): array
+    {
+        if (!isset($errors['scheduled_date']) && !Availability::worksOn($p, $date)) {
+            $errors['scheduled_date'] = $p['first_name'] . ' isn\'t working that day. Pick one of the open dates.';
+        }
+        if (!isset($errors['scheduled_date']) && !isset($errors['scheduled_time'])) {
+            if (!isset(Availability::times($p, $duration)[$time])) {
+                $errors['scheduled_time'] = 'A ' . Availability::hoursText($duration) . ' job at that time would run past ' . $p['first_name'] . '\'s working hours.';
+            } elseif (!Availability::isFree($p, $date, $time, $duration)) {
+                $errors['scheduled_time'] = $p['first_name'] . ' is already booked during part of that time. Please pick another.';
+            }
+        }
+        return $errors;
+    }
+
     public function store(string $providerId): void
     {
         $u = require_role('client');
-        $p = $this->provider((int) $providerId);
+        $p = self::findProvider((int) $providerId);
         $v = Validator::make($_POST, [
             'service_id'     => 'nullable|int',
             'title'          => 'required|min:5|max:140|string',
@@ -133,16 +152,7 @@ final class BookingController
 
         $date = (string) ($_POST['scheduled_date'] ?? '');
         $time = (string) ($_POST['scheduled_time'] ?? '');
-        if (!isset($errors['scheduled_date']) && !Availability::worksOn($p, $date)) {
-            $errors['scheduled_date'] = $p['first_name'] . ' isn\'t working that day. Pick one of the open dates.';
-        }
-        if (!isset($errors['scheduled_date']) && !isset($errors['scheduled_time'])) {
-            if (!isset(Availability::times($p, $duration)[$time])) {
-                $errors['scheduled_time'] = 'A ' . Availability::hoursText($duration) . ' job at that time would run past ' . $p['first_name'] . '\'s working hours.';
-            } elseif (!Availability::isFree($p, $date, $time, $duration)) {
-                $errors['scheduled_time'] = $p['first_name'] . ' is already booked during part of that time. Please pick another.';
-            }
-        }
+        $errors = self::slotErrors($p, $date, $time, $duration, $errors);
         if ($errors) back_with_errors($errors, '/providers/' . $providerId . '/book');
         $d = $v->validated();
         $d['amount'] = $amount;
@@ -174,7 +184,7 @@ final class BookingController
             'completed' => ['Completed', "b.status = 'completed'"],
             'closed'    => ['Cancelled', "b.status IN ('cancelled','declined')"],
         ];
-        $tab = array_key_exists($_GET['tab'] ?? '', $tabs) ? $_GET['tab'] : 'active';
+        $tab = query_choice('tab', $tabs, 'active');
         $counts = [];
         foreach ($tabs as $k => [, $cond]) {
             $counts[$k] = (int) DB::value("SELECT COUNT(*) FROM bookings b WHERE $col = ? AND $cond", [(int) $u['id']]);
@@ -263,7 +273,6 @@ final class BookingController
             }
         });
 
-        $isClient = (int) $u['id'] === (int) $b['client_id'];
         $otherId = $isClient ? (int) $b['provider_id'] : (int) $b['client_id'];
         $messages = [
             'accept'   => ['Booking confirmed', "{$u['first_name']} confirmed “{$b['title']}”.", 'Booking confirmed. The client has been notified.'],

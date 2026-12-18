@@ -1,6 +1,9 @@
 <?php
 declare(strict_types=1);
 
+/**
+ * Browsing pros: the searchable list, a pro's public profile, and saved pros.
+ */
 final class ProviderController
 {
     public const SORTS = [
@@ -54,8 +57,9 @@ final class ProviderController
 
         $viewer = user_id();
         $savedSelect = $viewer
-            ? '(SELECT 1 FROM saved_providers s WHERE s.user_id = ' . (int) $viewer . ' AND s.provider_id = u.id) AS is_saved'
+            ? '(SELECT 1 FROM saved_providers s WHERE s.user_id = ? AND s.provider_id = u.id) AS is_saved'
             : '0 AS is_saved';
+        $savedParams = $viewer ? [$viewer] : [];
 
         $rows = DB::all(
             "SELECT u.id, u.first_name, u.last_name, u.avatar, u.created_at,
@@ -64,7 +68,7 @@ final class ProviderController
                     c.name AS category_name, c.slug AS category_slug, c.icon AS category_icon, $savedSelect,
                     (SELECT pi.image FROM portfolio_items pi WHERE pi.provider_id = u.id ORDER BY pi.id DESC LIMIT 1) AS cover
              $from ORDER BY $order LIMIT ? OFFSET ?",
-            array_merge($params, $orderParams, [$limit, $offset])
+            array_merge($savedParams, $params, $orderParams, [$limit, $offset])
         );
         $sum = DB::one("SELECT MIN(pp.hourly_rate) AS from_rate, AVG(NULLIF(pp.rating_avg, 0)) AS rating,
                                SUM(pp.verification_status = 'verified') AS verified $from", $params) ?: [];
@@ -77,8 +81,9 @@ final class ProviderController
         $ids = array_map(fn($r) => (int) $r['id'], $rows);
         if (!$ids) return [];
         $out = [];
-        foreach (DB::all('SELECT provider_id, id, title, price, price_unit FROM provider_services WHERE provider_id IN ('
-                         . implode(',', $ids) . ') ORDER BY price, id') as $s) {
+        $marks = implode(', ', array_fill(0, count($ids), '?'));
+        foreach (DB::all("SELECT provider_id, id, title, price, price_unit FROM provider_services
+                          WHERE provider_id IN ($marks) ORDER BY price, id", $ids) as $s) {
             if (count($out[$s['provider_id']] ?? []) < 3) $out[$s['provider_id']][] = $s;
         }
         return $out;
@@ -87,14 +92,14 @@ final class ProviderController
     public function index(): void
     {
         $filters = [
-            'q'         => trim((string) ($_GET['q'] ?? '')),
-            'category'  => (string) ($_GET['category'] ?? ''),
-            'city'      => (string) ($_GET['city'] ?? ''),
-            'rating'    => (string) ($_GET['rating'] ?? ''),
-            'verified'  => (string) ($_GET['verified'] ?? ''),
-            'available' => (string) ($_GET['available'] ?? ''),
-            'max_rate'  => (string) ($_GET['max_rate'] ?? ''),
-            'sort'      => array_key_exists($_GET['sort'] ?? '', self::SORTS) ? $_GET['sort'] : 'recommended',
+            'q'         => trim(query_param('q')),
+            'category'  => query_param('category'),
+            'city'      => query_param('city'),
+            'rating'    => query_param('rating'),
+            'verified'  => query_param('verified'),
+            'available' => query_param('available'),
+            'max_rate'  => query_param('max_rate'),
+            'sort'      => query_choice('sort', self::SORTS, 'recommended'),
         ];
         [$offset, $perPage, $page] = page_params(12);
         $result = self::query($filters, $perPage, $offset);

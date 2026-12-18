@@ -7,7 +7,7 @@ final class SearchController
     public function suggest(): void
     {
         require_auth();
-        $q = trim(mb_substr((string) ($_GET['q'] ?? ''), 0, 60));
+        $q = trim(mb_substr(query_param('q'), 0, 60));
         if (mb_strlen($q) < 2) json_out(['items' => []]);
         // Match the start of any word ("air" finds "Aircon cleaning", not "Leak repair")
         $esc = str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $q);

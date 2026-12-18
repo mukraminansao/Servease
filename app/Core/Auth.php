@@ -1,6 +1,9 @@
 <?php
 declare(strict_types=1);
 
+/**
+ * The signed-in user (loaded once per request from the session), sign in / out, and login throttling.
+ */
 final class Auth
 {
     private static ?array $user = null;

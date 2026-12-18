@@ -1,6 +1,9 @@
 <?php
 declare(strict_types=1);
 
+/**
+ * Reviews of completed bookings, the pro's one reply, and the rating figures on the pro's profile.
+ */
 final class ReviewController
 {
     public function store(string $bookingId): void

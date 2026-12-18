@@ -1,6 +1,9 @@
 <?php
 declare(strict_types=1);
 
+/**
+ * The signed-in person's own account: profile tab, settings, password, photo and language.
+ */
 final class AccountController
 {
     /** Profile tab on phones: who you are plus every account link in one list. */

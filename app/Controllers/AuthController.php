@@ -1,6 +1,9 @@
 <?php
 declare(strict_types=1);
 
+/**
+ * Sign in, sign up, the welcome screens, email verification and password reset.
+ */
 final class AuthController
 {
     private function guestOnly(): void
@@ -78,7 +81,8 @@ final class AuthController
     public function showRegister(): void
     {
         $this->guestOnly();
-        $role = (string) old('role', (string) ($_GET['role'] ?? ''));
+        $role = old('role', query_param('role'));
+        $role = is_string($role) ? $role : '';
         if (!in_array($role, ['client', 'provider'], true)) {
             // Step 1: choose how you'll use Servease
             view('auth/role', ['title' => 'Create your account', 'art' => 'services', 'back' => '/welcome'], 'layouts/auth');
@@ -157,7 +161,7 @@ final class AuthController
 
     public function verify(): void
     {
-        $token = (string) ($_GET['token'] ?? '');
+        $token = query_param('token');
         $u = $token ? DB::one('SELECT * FROM users WHERE verify_token_hash = ?', [hash('sha256', $token)]) : null;
         if (!$u) {
             flash('error', 'That verification link is invalid or has already been used.');
@@ -210,7 +214,7 @@ final class AuthController
 
     public function showReset(): void
     {
-        $token = (string) ($_GET['token'] ?? '');
+        $token = query_param('token');
         $u = $this->userForResetToken($token);
         if (!$u) {
             flash('error', 'That reset link is invalid or has expired. Please request a new one.');

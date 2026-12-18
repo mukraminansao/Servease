@@ -1,6 +1,10 @@
 <?php
 declare(strict_types=1);
 
+/**
+ * Quotes on posted jobs: pros send or withdraw them; the customer declines one or accepts it by picking a time,
+ * which turns it into a confirmed booking.
+ */
 final class QuoteController
 {
     public function store(string $jobId): void
@@ -102,16 +106,7 @@ final class QuoteController
         $duration = max(1, min(Availability::MAX_HOURS, (int) ($_POST['hours'] ?? 2) ?: 2));
         $date = (string) ($_POST['scheduled_date'] ?? '');
         $time = (string) ($_POST['scheduled_time'] ?? '');
-        if (!isset($errors['scheduled_date']) && !Availability::worksOn($p, $date)) {
-            $errors['scheduled_date'] = $p['first_name'] . ' isn\'t working that day. Pick one of the open dates.';
-        }
-        if (!isset($errors['scheduled_date']) && !isset($errors['scheduled_time'])) {
-            if (!isset(Availability::times($p, $duration)[$time])) {
-                $errors['scheduled_time'] = 'A ' . Availability::hoursText($duration) . ' job at that time would run past ' . $p['first_name'] . '\'s working hours.';
-            } elseif (!Availability::isFree($p, $date, $time, $duration)) {
-                $errors['scheduled_time'] = $p['first_name'] . ' is already booked during part of that time. Please pick another.';
-            }
-        }
+        $errors = BookingController::slotErrors($p, $date, $time, $duration, $errors);
         if ($errors) back_with_errors($errors, $back);
         $d = $v->validated();
 

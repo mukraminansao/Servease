@@ -1,6 +1,9 @@
 <?php
 declare(strict_types=1);
 
+/**
+ * Renders PHP templates from app/Views, optionally wrapped in a layout.
+ */
 final class View
 {
     /** Render a template inside a layout. Templates are plain PHP files in app/Views. */

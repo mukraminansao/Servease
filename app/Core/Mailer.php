@@ -1,6 +1,9 @@
 <?php
 declare(strict_types=1);
 
+/**
+ * Outgoing email: PHP mail() when configured, otherwise written to storage/logs/mail.log.
+ */
 final class Mailer
 {
     /** Sends an email (or logs it to storage/logs/mail.log when driver = log). */

@@ -99,8 +99,10 @@ function qs(array $replace): string
  |  Output & responses
  * ========================================================================= */
 
+/** Escapes a value for HTML. Arrays (e.g. old input from a tampered name[]= field) print as nothing. */
 function e($value): string
 {
+    if (is_array($value)) return '';
     return htmlspecialchars((string) ($value ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
@@ -159,10 +161,21 @@ function t(string $s): string { return Lang::text($s); }
  |  Request input, CSRF, flash & old input
  * ========================================================================= */
 
-function input(string $key, $default = null)
+/**
+ * A query-string value as a string. Anything that isn't a plain string (missing, or an array
+ * sent as ?key[]=…) gives $default, so filters never trip over unexpected input.
+ */
+function query_param(string $key, string $default = ''): string
 {
-    $v = $_POST[$key] ?? $_GET[$key] ?? $default;
-    return is_string($v) ? trim($v) : $v;
+    $value = $_GET[$key] ?? null;
+    return is_string($value) ? $value : $default;
+}
+
+/** A query-string value when it is one of the keys of $options (e.g. a tab or sort order), otherwise $default. */
+function query_choice(string $key, array $options, string $default = ''): string
+{
+    $value = $_GET[$key] ?? null;
+    return is_string($value) && array_key_exists($value, $options) ? $value : $default;
 }
 
 function csrf_token(): string
@@ -277,9 +290,11 @@ function short_money($amount): string
     return $cur . number_format($n);
 }
 
+/** Formats a date string, or "—" when it is empty or can't be read as a date. */
 function fmt_date(?string $date, string $format = 'M j, Y'): string
 {
-    return $date ? date($format, strtotime($date)) : '—';
+    $timestamp = $date ? strtotime($date) : false;
+    return $timestamp === false ? '—' : date($format, $timestamp);
 }
 
 function time_ago(?string $datetime): string
@@ -397,20 +412,9 @@ function price_text($price, string $unit): string
     };
 }
 
-function price_type_label(string $unit): string
-{
-    return ['fixed' => 'Fixed price', 'starting' => 'Starting price', 'hour' => 'Hourly rate', 'day' => 'Day rate'][$unit] ?? 'Price';
-}
-
 function price_unit_label(string $u): string
 {
     return ['fixed' => '', 'hour' => '/hr', 'day' => '/day', 'starting' => '+'][$u] ?? '';
-}
-
-/** Single brand theme (kept as a function so templates stay simple). */
-function brand_theme(): string
-{
-    return 'blue';
 }
 
 function paymongo_enabled(): bool
@@ -463,6 +467,14 @@ function notify(int $userId, string $type, string $title, string $body = '', str
         'user_id' => $userId, 'type' => $type, 'title' => $title,
         'body' => $body, 'link' => $link,
     ]);
+}
+
+/** Sends the same notification to every active admin (new reports, verification requests). */
+function notify_admins(string $type, string $title, string $body = '', string $link = ''): void
+{
+    foreach (DB::all("SELECT id FROM users WHERE role = 'admin' AND status = 'active'") as $admin) {
+        notify((int) $admin['id'], $type, $title, $body, $link);
+    }
 }
 
 function categories(): array
@@ -620,7 +632,7 @@ function nav_counts(): array
 /** The city shown in the location picker: ?city=, then the user's city, then a sensible default. */
 function current_city(): string
 {
-    $q = trim((string) ($_GET['city'] ?? ''));
+    $q = trim(query_param('city'));
     if ($q !== '' && in_array($q, cities(), true)) return $q;
     $u = user();
     return ($u['city'] ?? '') ?: 'Quezon City';
@@ -696,7 +708,6 @@ function illustration(string $file, string $alt = '', string $class = '', bool $
         . ($lazy ? ' loading="lazy"' : ' fetchpriority="high"') . ' decoding="async">';
 }
 
-/** Empty states: a line icon in a soft-blue circle. */
 /** Compact empty state that sits inside a card: icon tile, a title, a line of help and an optional action. */
 function empty_inline(string $icon, string $title, string $text, string $actionHtml = ''): string
 {
@@ -704,6 +715,7 @@ function empty_inline(string $icon, string $title, string $text, string $actionH
         . '<span class="grow"><strong>' . e($title) . '</strong><small>' . e($text) . '</small></span>' . $actionHtml . '</div>';
 }
 
+/** Empty states: a line icon in a soft-blue circle. */
 function empty_art(string $icon): string
 {
     return '<div class="empty-art" aria-hidden="true"><span class="empty-ring"></span>' . icon($icon) . '</div>';

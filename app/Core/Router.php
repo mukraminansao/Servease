@@ -1,8 +1,21 @@
 <?php
 declare(strict_types=1);
 
+/**
+ * Matches the request path against the routes in app/routes.php ("/bookings/{id}" style patterns)
+ * and calls the controller method with the captured values. Also the one place that enforces
+ * "signed in or public page", CSRF on every POST, and runs pending migrations and reminders.
+ */
 final class Router
 {
+    /** Set once a visitor has seen the intro slides. */
+    public const INTRO_COOKIE = 'se_intro';
+
+    /** Pages a signed-out visitor can open: the intro, sign-in and sign-up, password help, the app files, setup and webhooks. */
+    private const PUBLIC = ['/welcome', '/login', '/register', '/forgot-password', '/reset-password', '/verify-email', '/logout',
+                            '/manifest.webmanifest', '/sw.js', '/offline', '/lang'];
+
+    /** @var array<int, array{0: string, 1: string, 2: array}> [method, regex, [ControllerClass, 'method']] */
     private array $routes = [];
 
     public function get(string $pattern, array $handler): void  { $this->add('GET', $pattern, $handler); }
@@ -13,13 +26,6 @@ final class Router
         $regex = '#^' . preg_replace('#\{(\w+)\}#', '(?P<$1>[^/]+)', rtrim($pattern, '/') ?: '/') . '$#';
         $this->routes[] = [$method, $regex, $handler];
     }
-
-    /** Set once a visitor has seen the intro slides. */
-    public const INTRO_COOKIE = 'se_intro';
-
-    /** Pages a signed-out visitor can open: the intro, sign-in and sign-up, password help, the app files, setup and webhooks. */
-    private const PUBLIC = ['/welcome', '/login', '/register', '/forgot-password', '/reset-password', '/verify-email', '/logout',
-                            '/manifest.webmanifest', '/sw.js', '/offline', '/lang'];
 
     private static function isPublic(string $path): bool
     {
